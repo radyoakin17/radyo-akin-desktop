@@ -1,25 +1,11 @@
-const { app, BrowserWindow, ipcMain, net, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, net, session, shell } = require('electron')
 const path = require('node:path')
 
-const CHANNEL_URL = 'https://www.youtube.com/@radyoakin'
+const CHANNEL_ID = 'UCBQ81AuwsepfMNIi_FuUjEA'
 const ALLOWED_EXTERNAL_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com'])
 
 async function getChannelFeed() {
-  let channelId = null
-  const channelResponse = await net.fetch(CHANNEL_URL, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' },
-  })
-  if (channelResponse.ok) {
-    const html = await channelResponse.text()
-    channelId = html.match(/"channelId":"(UC[\w-]{22})"/)?.[1]
-      || html.match(/"externalId":"(UC[\w-]{22})"/)?.[1]
-      || html.match(/itemprop=["']channelId["'][^>]+content=["'](UC[\w-]{22})["']/i)?.[1]
-      || html.match(/youtube\.com\/channel\/(UC[\w-]{22})/)?.[1]
-  }
-
-  if (!channelId) throw new Error('Kanal RSS kimliği bulunamadı.')
-
-  const feedResponse = await net.fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`, {
+  const feedResponse = await net.fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}`, {
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' },
   })
   if (!feedResponse.ok) throw new Error(`YouTube RSS HTTP ${feedResponse.status}`)
@@ -47,7 +33,7 @@ async function getChannelFeed() {
       publishedAt: decodeXml(publishedAt || ''),
       url: `https://www.youtube.com/watch?v=${encodeURIComponent(decodeXml(videoId))}`,
       shortsUrl: `https://www.youtube.com/shorts/${encodeURIComponent(decodeXml(videoId))}`,
-      embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(decodeXml(videoId))}?rel=0&modestbranding=1`,
+      embedUrl: `https://youtube.com/embed/${encodeURIComponent(decodeXml(videoId))}?rel=0&modestbranding=1`,
       thumbnailUrl: `https://i.ytimg.com/vi/${encodeURIComponent(decodeXml(videoId))}/hqdefault.jpg`,
       isShort,
     }
@@ -70,6 +56,21 @@ ipcMain.handle('external:open', async (_event, target) => {
 })
 
 function createWindow() {
+  session.defaultSession.webRequest.onBeforeSendHeaders({
+    urls: [
+      'https://youtube.com/embed/*',
+      'https://www.youtube.com/embed/*',
+    ],
+  }, (details, callback) => {
+    callback({
+      requestHeaders: {
+        ...details.requestHeaders,
+        Referer: 'https://youtube.com',
+        Origin: 'https://youtube.com',
+      },
+    })
+  })
+
   const window = new BrowserWindow({
     width: 1440,
     height: 960,
