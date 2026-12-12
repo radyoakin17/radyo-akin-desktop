@@ -526,7 +526,7 @@ function AssistantPage({ setNotice }) {
     setPrompt('')
     setBusy(true)
     try {
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
@@ -579,7 +579,7 @@ function AssistantPage({ setNotice }) {
       </section>
 
       <section className="chat-card">
-        <div className="chat-topline"><span className="chat-live-dot" /> AKIN STÜDYO ASİSTANI <span className="chat-model">GEMINI 2.5 FLASH</span></div>
+        <div className="chat-topline"><span className="chat-live-dot" /> AKIN STÜDYO ASİSTANI <span className="chat-model">GEMINI 3.5 FLASH-LITE</span></div>
         <div className="chat-messages">
           {messages.map((message, index) => (
             <div className={`chat-message ${message.role === 'user' ? 'user-message' : ''}`} key={`${index}-${message.role}`}>
