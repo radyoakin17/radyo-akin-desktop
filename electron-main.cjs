@@ -5,15 +5,23 @@ const CHANNEL_URL = 'https://www.youtube.com/@radyoakin'
 const ALLOWED_EXTERNAL_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com'])
 
 async function getChannelFeed() {
-  const channelResponse = await net.fetch(CHANNEL_URL)
-  if (!channelResponse.ok) throw new Error(`YouTube HTTP ${channelResponse.status}`)
-  const html = await channelResponse.text()
-  const channelId = html.match(/(?:externalId|channelId)["']?\s*:\s*["'](UC[\w-]{22})/)?.[1]
-    || html.match(/itemprop=["']channelId["']\s+content=["'](UC[\w-]{22})/)?.[1]
+  let channelId = null
+  const channelResponse = await net.fetch(CHANNEL_URL, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' },
+  })
+  if (channelResponse.ok) {
+    const html = await channelResponse.text()
+    channelId = html.match(/"channelId":"(UC[\w-]{22})"/)?.[1]
+      || html.match(/"externalId":"(UC[\w-]{22})"/)?.[1]
+      || html.match(/itemprop=["']channelId["'][^>]+content=["'](UC[\w-]{22})["']/i)?.[1]
+      || html.match(/youtube\.com\/channel\/(UC[\w-]{22})/)?.[1]
+  }
 
   if (!channelId) throw new Error('Kanal RSS kimliği bulunamadı.')
 
-  const feedResponse = await net.fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`)
+  const feedResponse = await net.fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36' },
+  })
   if (!feedResponse.ok) throw new Error(`YouTube RSS HTTP ${feedResponse.status}`)
   const xml = await feedResponse.text()
   const decodeXml = (value) => value
@@ -23,16 +31,25 @@ async function getChannelFeed() {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
 
-  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].slice(0, 8).map(([, entry]) => {
+  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].slice(0, 20).map(([, entry]) => {
     const videoId = entry.match(/<yt:videoId>([\s\S]*?)<\/yt:videoId>/)?.[1]
     const title = entry.match(/<title>([\s\S]*?)<\/title>/)?.[1]
     const publishedAt = entry.match(/<published>([\s\S]*?)<\/published>/)?.[1]
+    const link = entry.match(/<link[^>]+href=["']([^"']+)["']/)?.[1]
     if (!videoId || !title) return null
+    const decodedTitle = decodeXml(title)
+    const isShort = /(?:^|[\s_-])#?shorts?(?:$|[\s_-])/i.test(decodedTitle)
+      || /\/shorts\//i.test(link || '')
+      || /short/i.test(decodedTitle)
     return {
       videoId: decodeXml(videoId),
-      title: decodeXml(title),
+      title: decodedTitle,
       publishedAt: decodeXml(publishedAt || ''),
       url: `https://www.youtube.com/watch?v=${encodeURIComponent(decodeXml(videoId))}`,
+      shortsUrl: `https://www.youtube.com/shorts/${encodeURIComponent(decodeXml(videoId))}`,
+      embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(decodeXml(videoId))}?rel=0&modestbranding=1`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${encodeURIComponent(decodeXml(videoId))}/hqdefault.jpg`,
+      isShort,
     }
   }).filter(Boolean)
 }
@@ -61,12 +78,19 @@ function createWindow() {
     title: 'Radyo Akın',
     autoHideMenuBar: true,
     backgroundColor: '#0d0e10',
+    devTools: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      devTools: false,
     },
+  })
+  window.removeMenu()
+  window.webContents.on('before-input-event', (event, input) => {
+    if (input.control && input.shift && input.key.toLowerCase() === 'i') event.preventDefault()
+    if (input.key === 'F12') event.preventDefault()
   })
 
   window.webContents.setWindowOpenHandler(({ url }) => {

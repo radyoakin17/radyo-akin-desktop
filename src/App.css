@@ -1963,3 +1963,191 @@
   .queue-popover { right: 8px; bottom: 153px; width: min(370px, calc(100vw - 16px)); }
   .toast { right: 9px; bottom: 153px; max-width: calc(100vw - 18px); }
 }
+
+.video-group {
+  margin-top: 18px;
+}
+
+.video-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+  color: var(--text);
+  font-family: "Plus Jakarta Sans", "Outfit", sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.video-group-heading b {
+  min-width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: rgba(231,197,110,.12);
+  color: var(--gold);
+  font-size: 9px;
+}
+
+.video-art img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+}
+
+.video-art.has-thumbnail::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 45%, rgba(8,8,10,.72));
+}
+
+.video-art.has-thumbnail .video-index,
+.video-art.has-thumbnail .video-play {
+  z-index: 2;
+}
+
+.shorts-card {
+  max-width: 220px;
+}
+
+.shorts-card .video-art {
+  height: 190px;
+}
+
+.shorts-empty {
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.video-modal-backdrop {
+  position: fixed;
+  z-index: 30;
+  inset: 65px 0 108px 258px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(5,5,7,.86);
+  backdrop-filter: blur(10px);
+}
+
+.video-modal {
+  width: min(980px, 92%);
+  max-height: 92%;
+  overflow: hidden;
+  border: 1px solid rgba(231,197,110,.32);
+  border-radius: 12px;
+  background: #09090b;
+  box-shadow: 0 24px 70px rgba(0,0,0,.55);
+}
+
+.video-modal-heading {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 10px 14px 10px 18px;
+}
+
+.video-modal-heading span {
+  color: var(--gold);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.video-modal-heading h2 {
+  margin: 5px 0 0;
+  font-family: "Plus Jakarta Sans", "Outfit", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.video-modal-heading button {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.video-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.video-frame iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
+
+.page-intro h1,
+.story-page h1,
+.assistant-heading h1,
+.live-heading h1,
+.section-title-row h2,
+.video-card h3,
+.story-copy .story-lead,
+.story-big-number,
+.chat-message,
+.message-bubble p,
+.settings-card,
+.stream-card {
+  font-family: "Plus Jakarta Sans", "Outfit", Inter, "Segoe UI", sans-serif;
+}
+
+.page-intro h1,
+.story-page h1,
+.assistant-heading h1,
+.live-heading h1 {
+  font-weight: 800;
+  letter-spacing: -2.5px;
+}
+
+.video-card h3,
+.message-bubble p,
+.story-copy p,
+.settings-title p,
+.settings-hint,
+.stream-card > p {
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.message-bubble p {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
+  .video-modal-backdrop { left: 225px; }
+}
+
+@media (max-width: 920px) {
+  .video-modal-backdrop { left: 72px; }
+}
+
+@media (max-width: 760px) {
+  .video-modal-backdrop { inset: 51px 0 146px 0; padding: 10px; }
+  .video-modal { width: 100%; }
+  .shorts-card { max-width: none; }
+  .shorts-card .video-art { height: 150px; }
+}
