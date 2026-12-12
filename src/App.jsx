@@ -10,7 +10,204 @@ const FALLBACK_VIDEOS = [
   { title: 'Arabesk Rap Sentezi', category: 'ARABESK / RAP', fallback: true },
   { title: 'Türküden Sokağa: Yeni Nesil Sentez', category: 'TÜRKÜ / FUSION', fallback: true },
 ]
-const VISUALIZER_BARS = Array.from({ length: 42 }, (_, index) => index)
+function AmbientCanvas() {
+  const canvasRef = useRef(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return undefined
+
+    const particles = []
+    const ripples = []
+    const pointer = { x: 0, y: 0, previousX: 0, previousY: 0, active: false }
+    let frameId = 0
+    let width = 0
+    let height = 0
+    let pixelRatio = 1
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    function resize() {
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+      width = window.innerWidth
+      height = window.innerHeight
+      canvas.width = Math.round(width * pixelRatio)
+      canvas.height = Math.round(height * pixelRatio)
+      canvas.style.width = `${width}px`
+      canvas.style.height = `${height}px`
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+    }
+
+    function onPointerMove(event) {
+      pointer.previousX = pointer.x
+      pointer.previousY = pointer.y
+      pointer.x = event.clientX
+      pointer.y = event.clientY
+      pointer.active = true
+      if (reducedMotion) return
+      const count = Math.min(4, Math.ceil(Math.hypot(pointer.x - pointer.previousX, pointer.y - pointer.previousY) / 18))
+      for (let index = 0; index < count; index += 1) {
+        particles.push({
+          x: pointer.previousX + (pointer.x - pointer.previousX) * Math.random(),
+          y: pointer.previousY + (pointer.y - pointer.previousY) * Math.random(),
+          vx: (Math.random() - 0.5) * 0.8,
+          vy: (Math.random() - 0.5) * 0.8,
+          life: 0.6 + Math.random() * 0.45,
+          age: 0,
+          size: 0.6 + Math.random() * 1.7,
+          color: Math.random() > 0.35 ? '245, 158, 11' : '255, 246, 220',
+        })
+      }
+      if (particles.length > 220) particles.splice(0, particles.length - 220)
+    }
+
+    function onPointerDown(event) {
+      ripples.push({ x: event.clientX, y: event.clientY, radius: 2, opacity: 0.8 })
+    }
+
+    function draw() {
+      context.clearRect(0, 0, width, height)
+      if (pointer.active && !reducedMotion) {
+        const trail = context.createLinearGradient(pointer.previousX, pointer.previousY, pointer.x, pointer.y)
+        trail.addColorStop(0, 'rgba(255, 245, 220, 0)')
+        trail.addColorStop(0.65, 'rgba(245, 158, 11, 0.25)')
+        trail.addColorStop(1, 'rgba(255, 248, 230, 0.9)')
+        context.beginPath()
+        context.moveTo(pointer.previousX, pointer.previousY)
+        context.lineTo(pointer.x, pointer.y)
+        context.strokeStyle = trail
+        context.lineWidth = 2
+        context.shadowBlur = 12
+        context.shadowColor = 'rgba(245, 158, 11, 0.9)'
+        context.stroke()
+        context.shadowBlur = 0
+        pointer.previousX = pointer.x
+        pointer.previousY = pointer.y
+      }
+
+      for (let index = particles.length - 1; index >= 0; index -= 1) {
+        const particle = particles[index]
+        particle.age += 0.016
+        particle.x += particle.vx
+        particle.y += particle.vy
+        particle.vx *= 0.985
+        particle.vy *= 0.985
+        const opacity = Math.max(0, 1 - particle.age / particle.life)
+        if (opacity <= 0) {
+          particles.splice(index, 1)
+          continue
+        }
+        context.beginPath()
+        context.arc(particle.x, particle.y, particle.size * opacity, 0, Math.PI * 2)
+        context.fillStyle = `rgba(${particle.color}, ${opacity})`
+        context.shadowBlur = 8 * opacity
+        context.shadowColor = `rgba(${particle.color}, ${opacity})`
+        context.fill()
+        context.shadowBlur = 0
+      }
+
+      for (let index = ripples.length - 1; index >= 0; index -= 1) {
+        const ripple = ripples[index]
+        ripple.radius += 2.8
+        ripple.opacity -= 0.025
+        if (ripple.opacity <= 0) {
+          ripples.splice(index, 1)
+          continue
+        }
+        context.beginPath()
+        context.arc(ripple.x, ripple.y, ripple.radius, 0, Math.PI * 2)
+        context.strokeStyle = `rgba(245, 158, 11, ${ripple.opacity})`
+        context.lineWidth = 1.5
+        context.shadowBlur = 12
+        context.shadowColor = `rgba(245, 158, 11, ${ripple.opacity})`
+        context.stroke()
+        context.shadowBlur = 0
+      }
+      frameId = window.requestAnimationFrame(draw)
+    }
+
+    resize()
+    frameId = window.requestAnimationFrame(draw)
+    window.addEventListener('resize', resize)
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('pointerdown', onPointerDown, { passive: true })
+    return () => {
+      window.cancelAnimationFrame(frameId)
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [])
+
+  return <canvas ref={canvasRef} className="ambient-canvas" aria-hidden="true" />
+}
+
+function AudioSpectrum({ analyserRef, isPlaying }) {
+  const canvasRef = useRef(null)
+  const samplesRef = useRef(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return undefined
+    let frameId = 0
+    let width = 0
+    let height = 0
+    let pixelRatio = 1
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect()
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+      width = rect.width
+      height = rect.height
+      canvas.width = Math.round(width * pixelRatio)
+      canvas.height = Math.round(height * pixelRatio)
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+    }
+
+    function draw() {
+      context.clearRect(0, 0, width, height)
+      const analyser = analyserRef.current
+      if (analyser && samplesRef.current?.length !== analyser.frequencyBinCount) {
+        samplesRef.current = new Uint8Array(analyser.frequencyBinCount)
+      }
+      const samples = analyser ? samplesRef.current : null
+      if (analyser && samples && isPlaying) analyser.getByteFrequencyData(samples)
+      const bars = Math.max(12, Math.floor(width / 5))
+      const gap = 2
+      const barWidth = Math.max(1, (width - gap * (bars - 1)) / bars)
+      const gradient = context.createLinearGradient(0, 0, 0, height)
+      gradient.addColorStop(0, 'rgba(255, 242, 204, 0.95)')
+      gradient.addColorStop(0.5, 'rgba(245, 158, 11, 0.92)')
+      gradient.addColorStop(1, 'rgba(120, 53, 15, 0.35)')
+      context.fillStyle = gradient
+      context.shadowBlur = isPlaying ? 9 : 2
+      context.shadowColor = 'rgba(245, 158, 11, 0.75)'
+      for (let index = 0; index < bars; index += 1) {
+        const sampleIndex = samples ? Math.floor((index / bars) * samples.length * 0.72) : 0
+        const magnitude = samples && isPlaying
+          ? samples[sampleIndex] / 255
+          : 0.07 + (Math.sin(index * 0.63) + 1) * 0.035
+        const barHeight = Math.max(2, magnitude * height * 0.9)
+        const x = index * (barWidth + gap)
+        context.fillRect(x, (height - barHeight) / 2, barWidth, barHeight)
+      }
+      context.shadowBlur = 0
+      frameId = window.requestAnimationFrame(draw)
+    }
+
+    resize()
+    frameId = window.requestAnimationFrame(draw)
+    const observer = new ResizeObserver(resize)
+    observer.observe(canvas)
+    return () => {
+      window.cancelAnimationFrame(frameId)
+      observer.disconnect()
+    }
+  }, [analyserRef, isPlaying])
+
+  return <canvas ref={canvasRef} className={`audio-spectrum ${isPlaying ? 'active' : ''}`} aria-label={isPlaying ? 'Gerçek zamanlı ses frekans görselleştiricisi' : 'Ses görselleştiricisi'} />
+}
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -76,6 +273,9 @@ function App() {
   const [queueOpen, setQueueOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const audioRef = useRef(null)
+  const audioContextRef = useRef(null)
+  const analyserRef = useRef(null)
+  const audioSourceRef = useRef(null)
   const fileInputRef = useRef(null)
   const objectUrlsRef = useRef([])
   const autoPlayRef = useRef(false)
@@ -86,7 +286,33 @@ function App() {
     localStorage.setItem('radyo-theme', JSON.stringify(theme))
   }, [theme])
 
-  useEffect(() => () => objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)), [])
+  useEffect(() => () => {
+    objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+    audioContextRef.current?.close()
+  }, [])
+
+  function ensureAudioAnalyser() {
+    try {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext
+      if (!AudioContextConstructor || !audioRef.current) return null
+      if (!audioContextRef.current) {
+        audioContextRef.current = new AudioContextConstructor()
+        analyserRef.current = audioContextRef.current.createAnalyser()
+        analyserRef.current.fftSize = 512
+        analyserRef.current.smoothingTimeConstant = 0.82
+        audioSourceRef.current = audioContextRef.current.createMediaElementSource(audioRef.current)
+        audioSourceRef.current.connect(analyserRef.current)
+        analyserRef.current.connect(audioContextRef.current.destination)
+      }
+      if (audioContextRef.current.state === 'suspended') {
+        audioContextRef.current.resume().catch((error) => setNotice(`Ses analizörü başlatılamadı: ${error.message}`))
+      }
+      return analyserRef.current
+    } catch (error) {
+      setNotice(`Ses analizörü başlatılamadı: ${error.message}`)
+      return null
+    }
+  }
 
   useEffect(() => {
     const audio = audioRef.current
@@ -160,6 +386,7 @@ function App() {
       : (currentIndex + step + tracks.length) % tracks.length
     setCurrentIndex(nextIndex)
     if (activeTrack?.url === tracks[nextIndex].url) {
+      ensureAudioAnalyser()
       const audio = audioRef.current
       if (audio) {
         audio.currentTime = 0
@@ -167,6 +394,7 @@ function App() {
       }
       return
     }
+    ensureAudioAnalyser()
     autoPlayRef.current = true
     setActiveTrack(tracks[nextIndex])
   }
@@ -179,6 +407,7 @@ function App() {
       event.target.value = ''
       return
     }
+    ensureAudioAnalyser()
     const added = audioFiles.map((file) => {
       const url = URL.createObjectURL(file)
       objectUrlsRef.current.push(url)
@@ -201,6 +430,7 @@ function App() {
     const audio = audioRef.current
     if (!activeTrack) {
       if (tracks.length) {
+        ensureAudioAnalyser()
         setCurrentIndex(0)
         autoPlayRef.current = true
         setActiveTrack(tracks[0])
@@ -211,6 +441,7 @@ function App() {
     }
     if (audio.paused) {
       try {
+        ensureAudioAnalyser()
         await audio.play()
         setIsPlaying(true)
       } catch (error) {
@@ -265,6 +496,7 @@ function App() {
     playTrack(index) {
       const selected = tracks[index]
       setCurrentIndex(index)
+      ensureAudioAnalyser()
       if (activeTrack?.url === selected?.url) {
         const audio = audioRef.current
         if (audio) {
@@ -279,16 +511,19 @@ function App() {
     playStream(url) {
       const track = { name: 'Canlı Yayın', url, kind: 'stream' }
       setCurrentIndex(-1)
+      ensureAudioAnalyser()
       autoPlayRef.current = true
       setActiveTrack(track)
     },
     audioRef,
+    analyserRef,
     setNotice,
   }
 
   return (
     <HashRouter>
       <div className={`studio ${theme === 'light' ? 'light' : ''}`}>
+        <AmbientCanvas />
         <aside className="sidebar">
           <NavLink className="brand" to="/music" aria-label="Radyo Akın ana sayfa">
             <span className="brand-emblem"><span>RA</span></span>
@@ -782,9 +1017,7 @@ function AudioPlayer({ player }) {
         </div>
 
         <div className="player-center">
-          <div className={`visualizer ${player.isPlaying ? 'is-playing' : ''}`} aria-label={player.isPlaying ? 'Ses çalıyor' : 'Ses duraklatıldı'}>
-            {VISUALIZER_BARS.map((bar) => <i key={bar} style={{ '--bar': bar }} />)}
-          </div>
+          <AudioSpectrum analyserRef={player.analyserRef} isPlaying={player.isPlaying} />
           <div className="transport">
             <button onClick={() => player.moveTrack(-1)} disabled={!player.tracks.length} aria-label="Önceki parça"><Icon name="previous" size={17} /></button>
             <button className="play-button" onClick={player.togglePlayback} aria-label={player.isPlaying ? 'Duraklat' : 'Oynat'}><Icon name={player.isPlaying ? 'pause' : 'play'} size={19} /></button>
